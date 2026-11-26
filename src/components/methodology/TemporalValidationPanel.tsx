@@ -3,6 +3,8 @@ import { Loader2Icon, PlayIcon } from 'lucide-react';
 import { useData } from '../../contexts/DataContext';
 import { runTemporalValidation } from '../../utils/temporalValidation';
 import type { TemporalValidation } from '../../utils/temporalValidation';
+import { compareAlgorithms } from '../../utils/algorithmComparison';
+import type { AlgorithmRow } from '../../utils/algorithmComparison';
 import { qualityReport } from '../../utils/quality';
 import { formatInt, formatPct } from '../../utils/text';
 import { Button } from '../ui/Button';
@@ -11,11 +13,13 @@ export function TemporalValidationPanel() {
   const { views, state } = useData();
   const [result, setResult] = useState<TemporalValidation | null>(null);
   const [running, setRunning] = useState(false);
+  const [comparison, setComparison] = useState<AlgorithmRow[]>([]);
 
   const run = () => {
     setRunning(true);
     setTimeout(() => {
       setResult(runTemporalValidation(views, state.clusterParams, state.weights));
+      setComparison(compareAlgorithms(views, state.clusterParams, state.weights));
       setRunning(false);
     }, 20);
   };
@@ -61,6 +65,35 @@ export function TemporalValidationPanel() {
                   <tr><td className="py-2">Trazabilidad de recomendaciones</td><td className="py-2 text-right text-xs text-muted">100 % por diseño: cada medida cita regla, evidencia y fuente</td></tr>
                 </tbody>
               </table>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[560px] text-sm">
+                  <caption className="pb-2 text-left text-xs text-muted">Persistencia temporal (meta de Precision@K: 60 %). Acierto: zona con al menos un siniestro de {result.testYear} a ≤ ε.</caption>
+                  <thead><tr className="border-b border-line text-left text-xs text-muted">{['K', 'Zonas con eventos', 'Precision@K', 'Cobertura@K', 'Precision@K por frecuencia', 'Cobertura@K por frecuencia'].map((h) => <th key={h} scope="col" className="py-2 pr-2 font-medium">{h}</th>)}</tr></thead>
+                  <tbody>
+                    {result.persistence.map((p) =>
+                <tr key={p.k} className="border-b border-line/70 tabular-nums">
+                        <td className="py-2">{p.k}</td><td>{p.zonesHit}</td><td className={p.precision >= 0.6 ? 'text-ok' : 'text-warn'}>{formatPct(p.precision)}</td><td>{formatPct(p.coverage)}</td><td>{formatPct(p.baselinePrecision)}</td><td>{formatPct(p.baselineCoverage)}</td>
+                      </tr>
+                )}
+                  </tbody>
+                </table>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[640px] text-sm">
+                  <caption className="pb-2 text-left text-xs text-muted">DBSCAN frente a HDBSCAN (comparación exploratoria; no cambia el ranking vigente). Precision@10 del IPIV; acierto a ≤ ε. Elija la configuración con 2023–2024, no con 2025.</caption>
+                  <thead><tr className="border-b border-line text-left text-xs text-muted">{['Configuración', 'P@10 2023', 'P@10 2024', 'P@10 2025', 'Zonas 2025', 'Referencia aleatoria 2025', 'Radio máx. Top 10', 'Cobertura@10 2025'].map((h) => <th key={h} scope="col" className="py-2 pr-2 font-medium">{h}</th>)}</tr></thead>
+                  <tbody>
+                    {comparison.map((r) =>
+                <tr key={r.label} className="border-b border-line/70 tabular-nums">
+                        <td className="py-2">{r.label}</td>
+                        {r.years.map((y) => <td key={y.year}>{y.zones ? `${formatPct(y.precision)}${y.zones < 10 ? ` (${y.zones} zonas)` : ''}` : 'Sin zonas'}</td>)}
+                        <td>{r.years[2].zones}</td><td>{formatPct(r.years[2].randomPrecision)}</td><td>{formatInt(Math.round(r.years[2].maxRadiusM))} m</td><td>{formatPct(r.years[2].coverage)}</td>
+                      </tr>
+                )}
+                  </tbody>
+                </table>
+              </div>
+              <p className="text-sm text-ink">Estabilidad del ranking ({result.sensitivityZones} zonas, todo el periodo) ante ±10 % en cada peso: {result.sensitivity.length ? <strong className="tabular-nums">Spearman ρ mínimo {Math.min(...result.sensitivity.map((s) => s.rho)).toFixed(3)}, máximo {Math.max(...result.sensitivity.map((s) => s.rho)).toFixed(3)} (meta ≥ 0,80)</strong> : 'no calculable'}.</p>
               <p className="text-[11px] text-muted">La cobertura no es una tasa de acierto predictivo: zonas con mayor extensión cubren más puntos. No hay tramos viales comparables porque no se dispone de red vial verificada. Ejecutado {new Date(result.executedAt).toLocaleString('es-PE')}.</p>
             </>
         }

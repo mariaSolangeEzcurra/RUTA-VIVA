@@ -3,6 +3,7 @@ import { get, set } from 'idb-keyval';
 import { toast } from 'sonner';
 import type { ClusterParams, ConflictPolicy, EntityRecord, Filters, ImportLog, Intervention, IpivWeights, SiniestroView, StoreState } from '../types/data';
 import { createEmptyState, STORE_KEY } from '../utils/store';
+import { loadBaseState } from '../utils/baseData';
 import { buildViews } from '../utils/metrics';
 import { applyFilters, emptyFilters } from '../utils/filters';
 import { runAnalysis } from '../utils/analysis';
@@ -48,9 +49,12 @@ export function DataProvider({ children }: {children: React.ReactNode;}) {
 
   useEffect(() => {
     get<StoreState>(STORE_KEY).
-    then((stored) => {
-      if (stored) {
-        const merged = { ...createEmptyState(), ...stored };
+    then(async (stored) => {
+      // Primera visita: se cargan los datos base publicados con el prototipo.
+      const initial = stored ?? (await loadBaseState());
+      if (initial) {
+        const merged = { ...createEmptyState(), ...initial };
+        if (!stored) await persist(merged);
         stateRef.current = merged;
         setState(merged);
       }

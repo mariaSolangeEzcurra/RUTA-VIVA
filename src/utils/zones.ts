@@ -87,13 +87,17 @@ export function zoneStats(members: SiniestroView[], yearsInPeriod: number): RawZ
 export function buildZones(views: SiniestroView[], params: ClusterParams, yearsInPeriod: number): {zones: RawZone[];noise: number;valid: SiniestroView[];} {
   const valid = views.filter((v) => v.coordStatus === 'valida' && v.lat !== null && v.lon !== null);
   const labels = dbscan(valid.map((v) => ({ id: v.codigo, lat: v.lat as number, lon: v.lon as number })), params.epsMeters, params.minPts);
+  return { zones: zonesFromLabels(valid, labels, yearsInPeriod), noise: labels.filter((l) => l < 0).length, valid };
+}
+
+/** Construye las zonas a partir de las etiquetas de cualquier algoritmo (-1 = aislado). */
+export function zonesFromLabels(members: SiniestroView[], labels: number[], yearsInPeriod: number): RawZone[] {
   const groups = new Map<number, SiniestroView[]>();
   labels.forEach((l, i) => {
     if (l < 0) return;
     const arr = groups.get(l);
-    if (arr) arr.push(valid[i]);else
-    groups.set(l, [valid[i]]);
+    if (arr) arr.push(members[i]);else
+    groups.set(l, [members[i]]);
   });
-  const zones = Array.from(groups.values()).map((m) => zoneStats(m, yearsInPeriod));
-  return { zones, noise: labels.filter((l) => l < 0).length, valid };
+  return Array.from(groups.values()).map((m) => zoneStats(m, yearsInPeriod));
 }

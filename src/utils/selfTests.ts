@@ -5,6 +5,9 @@ import type { ParsedSheet } from './excel';
 import { classifyCoord, parseDate, parseIntValue, parseTime } from './parsing';
 import { cleanLabel } from './text';
 import { dbscan, haversine } from './geo';
+import { hdbscan } from './hdbscan';
+import { ahp, aikenV, parseRatings, susScores } from './instruments';
+import { spearman } from './temporalValidation';
 import { validateSheet } from './importValidation';
 import type { ImportOptions } from './importValidation';
 import { commitImport } from './importCommit';
@@ -57,6 +60,21 @@ async function importRows(state: StoreState, rows: unknown[][], id: string): Pro
 type TestDef = {group: string;name: string;run: () => void | Promise<void>;};
 
 const tests: TestDef[] = [
+{ group: 'Instrumentos', name: 'AHP: pesos y razón de consistencia', run: () => {
+    const ok = ahp([[1, 2, 4], [1, 1, 2], [1, 1, 1]]);
+    assert(Math.abs(ok.weights[0] - 4 / 7) < 1e-6 && ok.cr < 1e-6, `Matriz consistente: ${ok.weights.join(',')} CR ${ok.cr}`);
+    assert(!ahp([[1, 9, 1 / 9], [1, 1, 9], [1, 1, 1]]).consistent, 'Juicios circulares deben ser inconsistentes');
+  } },
+{ group: 'Instrumentos', name: 'V de Aiken, SUS y rechazo de valores inválidos', run: () => {
+    assert(aikenV([[5, 5, 5]])[0] === 1 && aikenV([[3, 3]])[0] === 0.5, 'V de Aiken');
+    assert(susScores([[5, 1, 5, 1, 5, 1, 5, 1, 5, 1]])[0] === 100 && susScores([[3, 3, 3, 3, 3, 3, 3, 3, 3, 3]])[0] === 50, 'SUS');
+    let threw = false;
+    try {parseRatings('1,2,6', 1, 5);} catch {threw = true;}
+    assert(threw, 'Fuera de escala debe fallar');
+  } },
+{ group: 'Instrumentos', name: 'Correlación de Spearman', run: () => {
+    assert(spearman(['a', 'b', 'c'], ['a', 'b', 'c']) === 1 && spearman(['a', 'b', 'c'], ['c', 'b', 'a']) === -1, 'Extremos');
+  } },
 { group: 'Valores faltantes', name: 'Los faltantes no se convierten en cero', run: () => {
     assert(cleanLabel('') === null && cleanLabel('S/D') === null, 'cleanLabel debe devolver null');
     assert(parseIntValue('') === null && parseIntValue(null) === null, 'parseIntValue vacío debe ser null');
@@ -88,6 +106,11 @@ const tests: TestDef[] = [
 { group: 'Análisis espacial', name: 'DBSCAN agrupa y marca ruido', run: () => {
     const labels = dbscan([{ id: 'a', lat: -16.4, lon: -71.53 }, { id: 'b', lat: -16.4003, lon: -71.53 }, { id: 'c', lat: -16.4, lon: -71.5303 }, { id: 'd', lat: -16.5, lon: -71.6 }], 100, 3);
     assert(labels[0] === 0 && labels[1] === 0 && labels[2] === 0 && labels[3] === -1, `Etiquetas ${labels.join(',')}`);
+  } },
+{ group: 'Análisis espacial', name: 'HDBSCAN separa densidades distintas', run: () => {
+    const group = (prefix: string, lat: number, step: number) => [0, 1, 2, 3, 4].map((i) => ({ id: `${prefix}${i}`, lat: lat + i * step, lon: -71.53 }));
+    const labels = hdbscan([...group('a', -16.4, 0.0001), ...group('b', -16.5, 0.001), { id: 'x', lat: -16.9, lon: -71.9 }], 3);
+    assert(labels.join(',') === '0,0,0,0,0,1,1,1,1,1,-1', `Etiquetas ${labels.join(',')}`);
   } },
 { group: 'Columnas', name: 'Correspondencia automática de columnas', run: () => {
     const m = autoMap('siniestros', ['CÓDIGO SINIESTRO', 'FECHA SINIESTRO', 'COORDENADAS LATITUD', 'COORDENADAS LONGITUD', 'RED VIAL', 'CÓDIGO DE VÍA', 'DNI CONDUCTOR']);

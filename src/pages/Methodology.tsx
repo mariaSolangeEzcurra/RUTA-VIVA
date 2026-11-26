@@ -4,6 +4,7 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { Panel } from '../components/ui/Panel';
 import { OriginalSourcesStatus } from '../components/OriginalSourcesStatus';
 import { TemporalValidationPanel } from '../components/methodology/TemporalValidationPanel';
+import { AhpPanel, SurveyPanel } from '../components/methodology/InstrumentsPanel';
 import { SelfTestPanel } from '../components/methodology/SelfTestPanel';
 import { complementarySources } from '../data/sources';
 import type { ComplementaryStatus } from '../data/sources';
@@ -15,7 +16,7 @@ const statusText: Record<ComplementaryStatus, string> = { disponible: 'Disponibl
 
 const sections = [
 ['fuentes', 'Fuentes'], ['integridad', 'Integridad'], ['espacial', 'Análisis espacial'], ['ipiv', 'IPIV'],
-['calidad', 'Calidad del dato'], ['validacion', 'Validación'], ['pruebas', 'Pruebas'], ['limitaciones', 'Limitaciones']];
+['calidad', 'Calidad del dato'], ['validacion', 'Validación'], ['ahp', 'Ponderación AHP'], ['encuestas', 'Aiken y SUS'], ['pruebas', 'Pruebas'], ['limitaciones', 'Limitaciones']];
 
 
 export function Methodology() {
@@ -105,11 +106,13 @@ export function Methodology() {
           </Panel></section>
 
           <section id="validacion" className="scroll-mt-28"><Panel title="Validación científica temporal"><TemporalValidationPanel /></Panel></section>
+          <section id="ahp" className="scroll-mt-28"><Panel title="Ponderación AHP" subtitle="Instrumento disponible; requiere juicio de especialistas"><AhpPanel /></Panel></section>
+          <section id="encuestas" className="scroll-mt-28"><Panel title="Pertinencia y usabilidad" subtitle="Calculadoras; las respuestas no se guardan"><SurveyPanel /></Panel></section>
           <section id="pruebas" className="scroll-mt-28"><Panel title="Pruebas automáticas del motor"><SelfTestPanel /></Panel></section>
 
           <section id="limitaciones" className="scroll-mt-28"><Panel title="Limitaciones">
             <ul className="grid gap-2 text-sm text-ink">
-              <li>• Las cuatro bases originales no están presentes en este entorno: el sistema no muestra cifras hasta que se importan.</li>
+              <li>• El sistema no muestra cifras hasta que se importan las bases originales.</li>
               <li>• El procesamiento corre en el navegador y la base se guarda localmente (IndexedDB). No hay servidor, PostgreSQL/PostGIS ni autenticación; los datos no se comparten entre equipos.</li>
               <li>• Los archivos derivados se exportan en JSON; el formato Parquet no está disponible en el navegador.</li>
               <li>• Sin red vial, exposición vehicular ni capas de entorno, el IPIV mide carga histórica de siniestros fatales registrados, no riesgo.</li>
